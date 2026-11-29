@@ -4,6 +4,8 @@ import AVFoundation
 @main
 struct KinoTVApp: App {
     @StateObject private var store = PluginStore()
+    @StateObject private var ui = UIState()
+    @StateObject private var m3u = M3UStore()
 
     init() {
         // Cache de imagenes y respuestas mas grande para desplazarse con fluidez.
@@ -15,6 +17,8 @@ struct KinoTVApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
+                .environmentObject(ui)
+                .environmentObject(m3u)
                 .preferredColorScheme(.dark)
                 .task { await store.load() }
                 .onOpenURL { url in store.handleIncoming(url) }
