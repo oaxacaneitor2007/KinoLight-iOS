@@ -1,0 +1,19 @@
+# Plugins precargados en el primer arranque (uno por linea). Se pueden desactivar o borrar desde la app.
+# Ojo: si el repositorio es publico, cualquier clave/token dentro de una URL queda expuesta.
+https://animestream-addon.keypop3750.workers.dev/manifest.json
+https://addonlatam.duckdns.org/A0wrYOb7z4LiG5vrhQwcb-g4/manifest.json
+https://nebulastreams.onrender.com/manifest.json
+https://flixnest.app/flix-streams/manifest.json
+https://87d6a6ef6b58-webstreamrmbg.baby-beamup.club/manifest.json
+https://streamvix.hayd.uk/%7B%22tmdbApiKey%22%3A%22%22%2C%22mediaFlowProxyUrl%22%3A%22%22%2C%22mediaFlowProxyPassword%22%3A%22%22%2C%22animeunityEnabled%22%3A%22on%22%2C%22animesaturnEnabled%22%3A%22on%22%2C%22animeworldEnabled%22%3A%22on%22%7D/manifest.json
+https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAiLCJzb3J0IjoiZGVzYyJ9/manifest.json
+https://froststream.cloutteam.com/manifest.json
+https://topx.stremio-italia.eu/manifest.json
+https://aiostreams.elfhosted.com/stremio/manifest.json
+https://mediafusion.elfhosted.com/manifest.json
+https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/manifest.json
+https://torrentio.strem.fun/manifest.json
+https://thepiratebay-plus.strem.fun/manifest.json
+https://fenixflix.fenixhub.online/manifest.json
+https://6880ee460bc3-iracemaflix.baby-beamup.club/manifest.json
+https://addon.notorrent2.workers.dev/manifest.json
