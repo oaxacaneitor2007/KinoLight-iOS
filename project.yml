@@ -1,3 +1,4 @@
+# Proyecto CON VLC (reproductor para cualquier formato). Si cambias algo aqui, repitelo en project-novlc.yml.
 name: KinoTV
 options:
   bundleIdPrefix: com.example
@@ -7,14 +8,21 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.1.0"
     CURRENT_PROJECT_VERSION: "1"
+packages:
+  VLCKitSPM:
+    url: https://github.com/tylerjonesio/vlckit-spm
+    exactVersion: 3.6.0
 targets:
   KinoTV:
     type: application
     platform: iOS
     sources:
       - path: KinoTV
+    dependencies:
+      - package: VLCKitSPM
+        product: VLCKitSPM
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.kinotv

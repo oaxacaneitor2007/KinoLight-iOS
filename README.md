@@ -24,9 +24,46 @@ KinoTV-iOS/
 └── KinoTV/
     ├── App/KinoTVApp.swift
     ├── Core/    Models, Http, PluginStore, Stremio, ContinueStore, Subtitles
-    ├── Views/   RootView, HomeView, SearchView, DetailView, StreamsView, PlayerModel, PlayerScreen, PosterCard
+    ├── Views/   RootView, MainTabs, HomeView, LiveView, SearchView, SettingsView, DetailView, StreamsView, PluginsView, PlayerModel, PlayerScreen, PosterCard
     └── Resources/ plugin-catalog-seed.json, Assets.xcassets (AppIcon 1024)
 ```
+
+## Plugins (agregar fuentes)
+El catalogo incluido solo trae addons de catalogo/subtitulos, **ninguno da fuentes de reproduccion**. Para
+poder ver peliculas y series hay que agregar al menos un addon de Stremio que devuelva enlaces directos.
+
+- Home -> icono de rompecabezas (arriba a la izquierda) -> **Agregar plugin**.
+- Acepta `https://…/manifest.json`, `stremio://…`, o la direccion sin esquema (se completa sola; tambien
+  quita `/configure`). Se pueden pegar varias, una por linea.
+- Cada plugin se valida al agregarlo (descarga el manifest) y muestra sus capacidades
+  (Fuentes / Catalogos / Info / Subtitulos). Se pueden activar/desactivar, borrar (deslizar) y actualizar.
+  Los incluidos tambien se pueden desactivar.
+- Los plugins del usuario se guardan en `UserDefaults` junto a su manifest: funcionan sin red y no
+  retrasan el arranque (se refrescan en segundo plano).
+- Enlaces: la app registra los esquemas `stremio://` y `kinotv://`; tocar un enlace de instalacion abre
+  "Agregar plugin" con la direccion ya escrita (`kinotv://add?url=<manifest>` tambien funciona).
+- Si no hay fuentes, la pantalla de fuentes explica por que: sin plugins, plugins sin respuesta,
+  o solo torrents (no reproducibles en iOS; hace falta un addon con debrid que entregue enlaces directos).
+- Los addons agregados por el usuario no se filtran por `adult` / `configurationRequired`.
+
+## Novedades v1.1
+- **Pestanas:** Inicio, En vivo, Buscar y Ajustes.
+- **Plugins precargados:** `KinoTV/Resources/preloaded-plugins.txt` (uno por linea). Se instalan solo en el primer
+  arranque; si borras uno no vuelve (Ajustes -> "Restaurar plugins precargados" los repone). **Si el repo es
+  publico, cualquier token dentro de una URL queda expuesto**: quitalo del .txt y agregalo desde la app.
+- **Reproductor:** controles propios que se ocultan solos a los 4 s de reproducir (tocar la pantalla los muestra);
+  barra de tiempo, +-10 s, AirPlay y hoja de opciones (subtitulos, audio, reproductor, fuentes).
+  - Motores: AVPlayer (nativo) y **VLC** (VLCKit 3.6.0 por SPM: `tylerjonesio/vlckit-spm`). En modo Automatico
+    usa AVPlayer para HLS/MP4 y VLC para MKV/AVI/WebM/TS y directos raros; si uno falla prueba el otro y luego
+    la siguiente fuente.
+  - **Espanol por defecto:** elige la pista de audio en espanol si existe y activa subtitulos en espanol cuando
+    el audio no lo es (configurable en Ajustes). Las fuentes "latino/espanol/castellano/dual" suben en la lista.
+- **En vivo:** canales y radio de los plugins (catalogos tv/channel/radio) + listas M3U propias (IPTV),
+  favoritos (mantener presionado), busqueda y filtro por grupo.
+- **Build:** el workflow compila con VLC y, si falla, reintenta con `project-novlc.yml` (IPA sin VLC, solo
+  reproductor nativo). El nombre del artefacto indica la variante (`con-vlc` / `sin-vlc`). Si cambias
+  `project.yml`, replica el cambio en `project-novlc.yml`.
+- VLCKit es LGPL: si distribuyes la app, hay que cumplir esa licencia.
 
 ## Cambiar bundle ID / nombre
 En `project.yml`: `PRODUCT_BUNDLE_IDENTIFIER` (hoy `com.example.kinotv`) y `CFBundleDisplayName`.
@@ -41,6 +78,7 @@ notificaciones, descargas, UpdateWorker (actualizacion de la app), Room/WorkMana
 
 ## Limites conocidos
 - Solo addons de Stremio. Los plugins `repo` de Kino (JavaScript en QuickJS) no se portan.
+- Los `.mkv` de debrid se reproducen con VLC (si la variante compilada lo incluye).
 - Solo enlaces directos HTTP(S); sin torrents (`infoHash`).
 - AVPlayer reproduce HLS/MP4/MOV/audio; MKV/AVI/WebM suelen fallar (van al final y hay cambio automatico de fuente).
 - Addons marcados `adult` o que requieren configuracion se omiten.
