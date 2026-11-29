@@ -10,8 +10,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-14
-    timeout-minutes: 60
+    runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,38 +24,27 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      # Primero con VLC (reproduce MKV, AVI, WebM, TS, IPTV...). Si el paquete no se resuelve o algo de VLC
-      # no compila, reintenta SIN VLC para que siempre salga un IPA funcional (con el reproductor nativo).
-      - name: Build (unsigned, iphoneos)
-        id: build
-        shell: bash
+      - name: Generate Xcode project
         run: |
-          build() {
-            rm -rf KinoTV.xcodeproj build
-            xcodegen generate --spec "$1" && \
-            xcodebuild \
-              -project KinoTV.xcodeproj \
-              -scheme KinoTV \
-              -configuration Release \
-              -sdk iphoneos \
-              -destination 'generic/platform=iOS' \
-              -derivedDataPath build \
-              CODE_SIGNING_ALLOWED=NO \
-              CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGN_IDENTITY="" \
-              build 2>&1 | tee "$2"
-          }
+          xcodegen --version
+          xcodegen generate
+          ls -la
+
+      - name: Build (unsigned, iphoneos)
+        run: |
+          set -o pipefail
           xcodebuild -version
-          if build project.yml build-vlc.log; then
-            echo "variant=con-vlc" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::La compilacion con VLC fallo; reintentando sin VLC (ver build-vlc.log)"
-            if build project-novlc.yml build-novlc.log; then
-              echo "variant=sin-vlc" >> "$GITHUB_OUTPUT"
-            else
-              exit 1
-            fi
-          fi
+          xcodebuild \
+            -project KinoTV.xcodeproj \
+            -scheme KinoTV \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tee build.log
 
       - name: Package IPA
         run: |
@@ -69,7 +58,7 @@ jobs:
           mkdir Payload
           cp -R "$APP_PATH" Payload/
           zip -qry KinoTV.ipa Payload
-          echo "--- variante: ${{ steps.build.outputs.variant }} ---"
+          echo "--- contenido del IPA ---"
           unzip -l KinoTV.ipa | head -n 20
           unzip -l KinoTV.ipa | grep -q 'Payload/KinoTV.app/KinoTV$'
           unzip -l KinoTV.ipa | grep -q 'Payload/KinoTV.app/Info.plist$'
@@ -78,16 +67,14 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: KinoTV-ipa-${{ steps.build.outputs.variant }}
+          name: KinoTV-ipa
           path: KinoTV.ipa
           if-no-files-found: error
 
-      - name: Upload build logs
-        if: always()
+      - name: Upload build log
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: build-logs
-          path: |
-            build-vlc.log
-            build-novlc.log
+          name: build-log
+          path: build.log
           if-no-files-found: ignore

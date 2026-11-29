@@ -17,7 +17,6 @@ struct StreamsView: View {
     @State private var player: PlayRequest?
     @State private var result = SourcesResult()
     @State private var showPlugins = false
-    @State private var autoStarted = false
 
     var body: some View {
         NavigationStack {
@@ -62,7 +61,7 @@ struct StreamsView: View {
         .fullScreenCover(item: $player) { p in
             PlayerScreen(request: p) { finished in
                 player = nil
-                if finished { onClosed(true) } else if autoStarted { dismiss() }
+                if finished { onClosed(true) }
             }
         }
     }
@@ -80,25 +79,20 @@ struct StreamsView: View {
         return "Los plugins respondieron, pero sin enlaces reproducibles para este título."
     }
 
-    @MainActor
     private func reload() async {
         phase = .loading
         await load()
     }
 
-    @MainActor
     private func load() async {
-        autoStarted = false
         let r = await Stremio.sources(type: item.type, vid: request.vid, addons: store.addons)
         result = r
         streams = r.streams
         subs = r.subs
         if streams.isEmpty {
             phase = .empty
-        } else if streams.count == 1 || isLiveType(item.type) {
-            // Una sola fuente, o canal en vivo: reproduce directo (si falla, el reproductor pasa a la siguiente).
+        } else if streams.count == 1 {
             phase = .ready
-            autoStarted = true
             player = makeRequest(0)
         } else {
             phase = .ready

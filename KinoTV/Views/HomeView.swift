@@ -9,16 +9,15 @@ struct HomeRow: Identifiable {
 
 struct HomeView: View {
     @EnvironmentObject var store: PluginStore
-    @EnvironmentObject var ui: UIState
     @State private var cw: [ContinueEntry] = []
-    @State private var refreshToken = UUID()
+    @State private var showSearch = false
+    @State private var showPlugins = false
 
-    /// Catalogos agrupados por tipo (peliculas, series, anime...), maximo 30 filas.
-    /// Los canales en vivo y la radio tienen su propia pestana.
+    /// Catalogos agrupados por tipo (peliculas, series, anime, tv, radio...), maximo 30 filas.
     private var rows: [HomeRow] {
         var buckets = [[HomeRow]](repeating: [], count: 10)
         for a in store.addons {
-            for c in a.catalogs where c.browse && !isLiveType(c.type) {
+            for c in a.catalogs where c.browse {
                 let r = HomeRow(id: "\(a.base)|\(c.type)|\(c.id)",
                                 title: "\(typeLabel(c.type)) · \(c.name) — \(a.name)",
                                 addon: a, cat: c)
@@ -33,32 +32,32 @@ struct HomeView: View {
             ScrollView {
                 // LazyVStack: cada fila pide su catalogo solo cuando se acerca a la pantalla.
                 LazyVStack(alignment: .leading, spacing: 24) {
-                    if !store.hasStreamPlugin && !store.syncingUser {
-                        NoSourcesBanner { ui.showPlugins = true }
-                    }
+                    if !store.hasStreamPlugin { NoSourcesBanner { showPlugins = true } }
                     if !cw.isEmpty { ContinueRow(entries: cw) }
                     ForEach(rows) { row in RowView(row: row) }
                 }
                 .padding(.vertical)
-                .id(refreshToken)
             }
             .navigationTitle("Kino TV")
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button { ui.showPlugins = true } label: { Image(systemName: "puzzlepiece.extension") }
+                    Button { showPlugins = true } label: { Image(systemName: "puzzlepiece.extension") }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        Task {
-                            await CatalogCache.shared.clear()
-                            await store.load(force: true)
-                            refreshToken = UUID()
-                        }
-                    } label: { Image(systemName: "arrow.clockwise") }
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    Button { showSearch = true } label: { Image(systemName: "magnifyingglass") }
+                    Button { Task { await CatalogCache.shared.clear(); await store.load(force: true) } } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
                 }
             }
             .navigationDestination(for: MetaItem.self) { item in DetailView(item: item) }
-            .onAppear { cw = ContinueStore.all() }
+            .navigationDestination(isPresented: $showSearch) { SearchView() }
+            .onAppear {
+                cw = ContinueStore.all()
+                if store.incoming != nil { showPlugins = true }
+            }
+            .onChange(of: store.incoming) { v in if v != nil { showPlugins = true } }
+            .sheet(isPresented: $showPlugins) { PluginsView().environmentObject(store) }
         }
     }
 }

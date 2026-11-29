@@ -39,8 +39,6 @@ enum ContinueStore {
         write(out)
     }
 
-    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
-
     static func remove(_ k: String) { write(all().filter { $0.k != k }) }
 
     static func find(_ k: String) -> ContinueEntry? { all().first { $0.k == k } }

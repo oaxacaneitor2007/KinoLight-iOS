@@ -23,7 +23,7 @@ enum Stremio {
 
     // MARK: Catalogos y busqueda
 
-    static func parseMetas(_ data: Data, type: String, base: String, limit: Int = 40) -> [MetaItem] {
+    static func parseMetas(_ data: Data, type: String, base: String) -> [MetaItem] {
         guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let metas = o["metas"] as? [Any] else { return [] }
         var out: [MetaItem] = []
@@ -34,22 +34,20 @@ enum Stremio {
             if id.isEmpty || seen.contains(id) { continue }
             seen.insert(id)
             let t = jStr(mt["type"]).isEmpty ? type : jStr(mt["type"])
-            let pic = jStr(mt["poster"]).isEmpty ? (jStr(mt["logo"]).isEmpty ? jStr(mt["background"]) : jStr(mt["logo"])) : jStr(mt["poster"])
-            out.append(MetaItem(id: id, type: t, name: jStr(mt["name"]), poster: pic,
+            out.append(MetaItem(id: id, type: t, name: jStr(mt["name"]), poster: jStr(mt["poster"]),
                                 desc: String(jStr(mt["description"]).prefix(400)),
                                 year: jStr(mt["releaseInfo"]), abase: base))
-            if out.count >= limit { break }
+            if out.count >= 40 { break }
         }
         return out
     }
 
-    static func catalog(_ addon: Addon, _ cat: CatalogDef, limit: Int = 40) async -> [MetaItem] {
+    static func catalog(_ addon: Addon, _ cat: CatalogDef) async -> [MetaItem] {
         let url = "\(addon.base)/catalog/\(Http.enc(cat.type))/\(Http.enc(cat.id)).json"
-        let key = url + "#\(limit)"
-        if let c = await CatalogCache.shared.get(key) { return c }
-        guard let d = await Http.data(url, timeout: 15) else { return [] }
-        let items = parseMetas(d, type: cat.type, base: addon.base, limit: limit)
-        if !items.isEmpty { await CatalogCache.shared.set(key, items) }
+        if let c = await CatalogCache.shared.get(url) { return c }
+        guard let d = await Http.data(url, timeout: 12) else { return [] }
+        let items = parseMetas(d, type: cat.type, base: addon.base)
+        if !items.isEmpty { await CatalogCache.shared.set(url, items) }
         return items
     }
 
@@ -163,7 +161,7 @@ enum Stremio {
                 reqs.append((key: "t:\(i)", url: "\(a.base)/subtitles/\(Http.enc(a.subtitles.asked(type, vid)))/\(Http.enc(vid)).json"))
             }
         }
-        let res = await Http.many(reqs, timeout: 15)
+        let res = await Http.many(reqs, timeout: 10)
 
         var streams: [StreamOption] = []
         var subs: [SubTrack] = []
@@ -191,7 +189,7 @@ enum Stremio {
                 for sb in (o["subtitles"] as? [Any]) ?? [] {
                     guard let tr = makeSub(sb), !seenSub.contains(tr.url) else { continue }
                     seenSub.insert(tr.url)
-                    if tr.lang == "spa" && nSpa < 5 {
+                    if tr.lang == "spa" && nSpa < 3 {
                         nSpa += 1
                         subs.append(nSpa > 1 ? SubTrack(url: tr.url, lang: tr.lang, label: "\(tr.label) \(nSpa)") : tr)
                     } else if tr.lang == "eng" && nEng < 2 {
@@ -253,13 +251,12 @@ enum Stremio {
         var p = url.lowercased()
         if let q = p.firstIndex(of: "?") { p = String(p[..<q]) }
         if p.contains(".m3u8") { return "hls" }
-        for ext in ["mp4", "m4v", "mov", "mkv", "avi", "webm", "ts", "flv", "wmv", "mpg", "mpeg", "ogv", "mp3", "aac", "m4a", "flac", "ogg"] where p.hasSuffix("." + ext) { return ext }
+        for ext in ["mp4", "m4v", "mov", "mkv", "avi", "webm", "mp3", "aac", "m4a"] where p.hasSuffix("." + ext) { return ext }
         if url.lowercased().contains("m3u8") { return "hls" }
         return ""
     }
 
-    /// AVPlayer reproduce HLS, MP4/MOV y audio; MKV/AVI/WebM solo los lee VLC. Si VLC esta disponible
-    /// casi no se penalizan; si no, van al final. Las fuentes en espanol suben en la lista.
+    /// AVPlayer reproduce HLS, MP4/MOV y audio; MKV/AVI/WebM suelen fallar, por eso van al final.
     static func score(_ text: String, fmt: String) -> Int {
         let t = text.lowercased()
         var s = 50
@@ -268,14 +265,12 @@ enum Stremio {
         else if t.contains("720") { s = 80 }
         else if t.contains("480") { s = 45 }
         else if t.contains("360") { s = 30 }
-        let vlc = Engines.vlcAvailable && Prefs.engine != "native"
         switch fmt {
         case "mp4", "m4v", "mov", "hls": s += 6
-        case "mkv": s -= vlc ? 4 : 40
-        case "avi", "webm", "flv", "wmv": s -= vlc ? 6 : 60
+        case "mkv": s -= 40
+        case "avi", "webm": s -= 60
         default: break
         }
-        if ["latino", "español", "espanol", "castellano", "spanish", "dual"].contains(where: { t.contains($0) }) { s += 15 }
         if t.range(of: #"\b(cam|hdcam|camrip|telesync|hdts)\b"#, options: .regularExpression) != nil { s -= 70 }
         return s
     }

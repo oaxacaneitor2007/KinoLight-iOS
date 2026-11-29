@@ -37,10 +37,6 @@ final class PluginStore: ObservableObject {
     @Published private(set) var disabledBuiltin: Set<String> = []
     @Published private(set) var state: State = .loading
     @Published private(set) var refreshing = false
-    /// Se estan actualizando los plugins del usuario en segundo plano (evita avisos falsos al arrancar).
-    @Published private(set) var syncingUser = false
-    /// Ya hubo una carga correcta: las recargas posteriores no tumban la interfaz.
-    @Published private(set) var hasLoaded = false
     /// Direccion recibida por enlace (stremio:// o kinotv://) pendiente de agregar.
     @Published var incoming: String?
 
@@ -75,43 +71,6 @@ final class PluginStore: ObservableObject {
             userPlugins = l
         }
         disabledBuiltin = Set(UserDefaults.standard.stringArray(forKey: disabledKey) ?? [])
-        preloadIfNeeded()
-    }
-
-    // MARK: Plugins precargados (Resources/preloaded-plugins.txt)
-
-    private static let preloadKey = "kino_preload_v1"
-
-    private static func preloadedURLs() -> [String] {
-        guard let url = Bundle.main.url(forResource: "preloaded-plugins", withExtension: "txt"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
-        var out: [String] = []
-        for line in text.split(whereSeparator: { $0.isNewline }) {
-            let t = line.trimmingCharacters(in: .whitespaces)
-            if t.isEmpty || t.hasPrefix("#") { continue }
-            if let n = normalize(t), !out.contains(n) { out.append(n) }
-        }
-        return out
-    }
-
-    /// Agrega los plugins de la lista precargada que falten. Devuelve cuantos agrego.
-    @discardableResult
-    func restorePreloaded() -> Int {
-        var n = 0
-        for u in Self.preloadedURLs() where !userPlugins.contains(where: { $0.url == u }) {
-            userPlugins.append(UserPlugin(id: u, url: u, name: URL(string: u)?.host ?? u,
-                                          enabled: true, addon: nil, error: nil, note: nil))
-            n += 1
-        }
-        if n > 0 { saveUser() }
-        return n
-    }
-
-    /// Solo el primer arranque: si luego borras uno, no vuelve a aparecer.
-    private func preloadIfNeeded() {
-        if UserDefaults.standard.bool(forKey: Self.preloadKey) { return }
-        restorePreloaded()
-        UserDefaults.standard.set(true, forKey: Self.preloadKey)
     }
 
     // MARK: Carga
@@ -122,7 +81,6 @@ final class PluginStore: ObservableObject {
         Task { await refreshUserPlugins() }
         await loadBuiltin(force: force)
         state = addons.isEmpty ? .failed : .ready
-        if state == .ready { hasLoaded = true }
     }
 
     private func loadBuiltin(force: Bool) async {
@@ -226,8 +184,6 @@ final class PluginStore: ObservableObject {
     func refreshUserPlugins() async {
         let targets = userPlugins.filter { $0.enabled }.map { $0.url }
         guard !targets.isEmpty else { return }
-        syncingUser = true
-        defer { syncingUser = false }
         let results: [String: Probe] = await withTaskGroup(of: (String, Probe).self) { group in
             for u in targets { group.addTask { (u, await PluginStore.probe(u)) } }
             var out: [String: Probe] = [:]

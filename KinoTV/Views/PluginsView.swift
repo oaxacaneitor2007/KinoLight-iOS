@@ -95,9 +95,6 @@ struct UserPluginRow: View {
                     Text(a.host + " · " + a.capabilities.joined(separator: ", "))
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                if plugin.addon == nil && plugin.error == nil {
-                    Text("Cargando…").font(.caption).foregroundStyle(.secondary)
-                }
                 if let e = plugin.error {
                     Text("Sin respuesta: " + e).font(.caption).foregroundStyle(.orange)
                 } else if let n = plugin.note {
