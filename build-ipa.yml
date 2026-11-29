@@ -1,0 +1,93 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # Primero con VLC (reproduce MKV, AVI, WebM, TS, IPTV...). Si el paquete no se resuelve o algo de VLC
+      # no compila, reintenta SIN VLC para que siempre salga un IPA funcional (con el reproductor nativo).
+      - name: Build (unsigned, iphoneos)
+        id: build
+        shell: bash
+        run: |
+          build() {
+            rm -rf KinoTV.xcodeproj build
+            xcodegen generate --spec "$1" && \
+            xcodebuild \
+              -project KinoTV.xcodeproj \
+              -scheme KinoTV \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build 2>&1 | tee "$2"
+          }
+          xcodebuild -version
+          if build project.yml build-vlc.log; then
+            echo "variant=con-vlc" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::La compilacion con VLC fallo; reintentando sin VLC (ver build-vlc.log)"
+            if build project-novlc.yml build-novlc.log; then
+              echo "variant=sin-vlc" >> "$GITHUB_OUTPUT"
+            else
+              exit 1
+            fi
+          fi
+
+      - name: Package IPA
+        run: |
+          APP_PATH=$(find build/Build/Products -maxdepth 2 -name 'KinoTV.app' -type d | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "No se encontro KinoTV.app"
+            find build/Build/Products -maxdepth 3
+            exit 1
+          fi
+          rm -rf Payload KinoTV.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry KinoTV.ipa Payload
+          echo "--- variante: ${{ steps.build.outputs.variant }} ---"
+          unzip -l KinoTV.ipa | head -n 20
+          unzip -l KinoTV.ipa | grep -q 'Payload/KinoTV.app/KinoTV$'
+          unzip -l KinoTV.ipa | grep -q 'Payload/KinoTV.app/Info.plist$'
+          ls -lh KinoTV.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: KinoTV-ipa-${{ steps.build.outputs.variant }}
+          path: KinoTV.ipa
+          if-no-files-found: error
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build-vlc.log
+            build-novlc.log
+          if-no-files-found: ignore
