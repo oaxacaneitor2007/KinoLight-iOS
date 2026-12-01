@@ -65,6 +65,30 @@ poder ver peliculas y series hay que agregar al menos un addon de Stremio que de
   `project.yml`, replica el cambio en `project-novlc.yml`.
 - VLCKit es LGPL: si distribuyes la app, hay que cumplir esa licencia.
 
+## Novedades v1.2 — plugins de Kino, WebKit y titulos
+- **Plugins de Kino** (JavaScript de `kino-plugin.json` + `plugin.js`): se instalan pegando `usuario/repo`
+  (p. ej. `JuanDEVYT/GnulaHD_plugin`), `usuario/repo@rama`, el enlace de GitHub o un enlace corto (share.google, bit.ly...).
+  La app descarga el manifest y el codigo, comprueba que cargan y muestra un resumen de permisos (dominios, navegador
+  oculto) antes de instalar. Los plugins que el manifest recomienda (p. ej. `xuper-plugin/kino-plugin-kino-resolver`)
+  se ofrecen automaticamente. Se pueden activar, desactivar, actualizar, borrar y configurar (los `settings` del
+  manifest generan la pantalla de ajustes).
+- **Motor:** JavaScriptCore (incluido en iOS, sin dependencias). `Resources/kino-prelude.js` aporta lo que JavaScriptCore
+  no trae (`URL`, `URLSearchParams`, `TextEncoder/Decoder`, `atob/btoa`, timers) y el objeto `kino`: `fetch` (con lista de
+  dominios, cookies por plugin y control de redirecciones), `storage`, `config`, `cookies`, `crypto` (hash, HMAC, AES
+  CBC/ECB/GCM), `plugins.call` (llamadas entre plugins: `proto_<puerta>_<llamada>`), `browser.capture/page`.
+  No disponible todavia: `kino.html.select`, `kino.meta`, `kino.secret`, pantallas `screen`, biblioteca/sync/DRM.
+- **WebKit:** `browser.capture` y `browser.page` usan un `WKWebView` oculto y no persistente que intercepta
+  fetch/XHR/`<video>` en todos los iframes, simula el "play" y devuelve las URL de video con Referer y User-Agent.
+- **Integracion:** filas de Inicio y resultados de Buscar de los plugins de Kino; sus episodios y enlaces usan el mismo
+  reproductor. Para titulos de Cinemeta/TMDB, los plugins de Kino con `search`+`resolve` se consultan en paralelo a
+  Stremio buscando el titulo (en espanol e ingles) y eligiendo la mejor coincidencia.
+- **Titulos (arreglo del portugues):** la lista de resultados sale de una fuente de metadatos (TMDB en espanol con tu
+  clave gratuita, Cinemeta en ingles), los resultados de otros plugins se unen por su ID de IMDb y su titulo se
+  sustituye por el del idioma elegido (Ajustes -> Titulos). El detalle usa Cinemeta + TMDB.
+- **Pruebas:** `node tools/test-kino-runtime.mjs plugin.js [resolver.js]` ejecuta el prelude en un contexto de Node
+  sin globales del navegador (igual de "pelado" que JavaScriptCore), compara los polyfills con los de Node y carga los
+  plugins reales. No sustituye a compilar en Xcode.
+
 ## Cambiar bundle ID / nombre
 En `project.yml`: `PRODUCT_BUNDLE_IDENTIFIER` (hoy `com.example.kinotv`) y `CFBundleDisplayName`.
 

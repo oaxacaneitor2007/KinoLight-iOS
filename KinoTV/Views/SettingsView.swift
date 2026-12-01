@@ -8,6 +8,9 @@ struct SettingsView: View {
     @AppStorage(Prefs.audioKey) private var audio = "es"
     @AppStorage(Prefs.subsKey) private var subs = "auto"
     @AppStorage(Prefs.subSizeKey) private var subSize = "m"
+    @AppStorage(Prefs.titleLangKey) private var titleLang = "es-MX"
+    @AppStorage(Prefs.tmdbKeyKey) private var tmdbKey = ""
+    @State private var testingKey = false
     @State private var info: String?
 
     var body: some View {
@@ -39,6 +42,39 @@ struct SettingsView: View {
                     Text(Engines.vlcAvailable
                          ? "Automático usa el reproductor nativo y cambia a VLC solo si el formato (MKV, AVI, WebM, TS…) o un error lo requiere."
                          : "Esta versión se compiló sin VLC: solo se usa el reproductor nativo de iOS.")
+                }
+
+                Section {
+                    Picker("Idioma de títulos", selection: $titleLang) {
+                        Text("Español (Latinoamérica)").tag("es-MX")
+                        Text("Español (España)").tag("es-ES")
+                        Text("Inglés").tag("en")
+                    }
+                    if titleLang.hasPrefix("es") {
+                        SecureField("Clave de TMDB", text: $tmdbKey)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button {
+                            Task {
+                                testingKey = true
+                                let ok = await Titles.testTMDBKey(tmdbKey)
+                                testingKey = false
+                                info = ok ? "La clave de TMDB funciona." : "TMDB rechazó la clave. Revisa que la copiaste completa."
+                            }
+                        } label: {
+                            HStack {
+                                Label("Probar clave", systemImage: "checkmark.shield")
+                                if testingKey { Spacer(); ProgressView() }
+                            }
+                        }
+                        .disabled(tmdbKey.trimmingCharacters(in: .whitespaces).isEmpty || testingKey)
+                    }
+                } header: {
+                    Text("Títulos")
+                } footer: {
+                    Text(titleLang == "en"
+                         ? "Los títulos y sinopsis salen en inglés (Cinemeta). No necesitas ninguna clave."
+                         : "Para títulos y sinopsis en español necesitas una clave gratuita de TMDB (themoviedb.org → Ajustes → API). Se guarda solo en este dispositivo. Sin clave, los títulos salen en inglés en vez de en portugués.")
                 }
 
                 Section("Plugins") {
@@ -78,7 +114,7 @@ struct SettingsView: View {
                 }
 
                 Section("Acerca de") {
-                    HStack { Text("Versión"); Spacer(); Text("1.1").foregroundStyle(.secondary) }
+                    HStack { Text("Versión"); Spacer(); Text("1.2").foregroundStyle(.secondary) }
                     HStack {
                         Text("VLC")
                         Spacer()

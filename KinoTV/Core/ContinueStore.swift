@@ -12,10 +12,11 @@ struct ContinueEntry: Codable, Identifiable, Hashable {
     var e: Int
     var pos: Int
     var dur: Int
+    var r: String? = nil   // referencia del item en un plugin de Kino
     var id: String { k }
 
     var asItem: MetaItem {
-        MetaItem(id: i, type: t, name: n, poster: p, desc: "", year: "", abase: a)
+        MetaItem(id: i, type: t, name: n, poster: p, desc: "", year: "", abase: a, ref: r ?? "")
     }
 }
 

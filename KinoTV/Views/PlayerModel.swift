@@ -371,7 +371,8 @@ final class PlayerModel: ObservableObject {
         if pos < 10 { return }
         ContinueStore.save(ContinueEntry(k: req.key, t: req.type, i: req.metaId, a: req.abase,
                                          n: String(req.title.prefix(70)), p: req.poster, v: req.vid,
-                                         s: req.season, e: req.episode, pos: pos, dur: dur))
+                                         s: req.season, e: req.episode, pos: pos, dur: dur,
+                                         r: req.ref.isEmpty ? nil : req.ref))
         lastSave = pos
     }
 

@@ -30,7 +30,7 @@ struct SearchView: View {
             if Task.isCancelled { return }
             busy = true
             done = false
-            let r = await Stremio.search(q, addons: store.addons)
+            let r = await Titles.search(q, addons: store.addons)
             if Task.isCancelled { return }
             results = r
             busy = false

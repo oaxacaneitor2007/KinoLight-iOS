@@ -16,6 +16,7 @@ struct SourcesResult {
     var asked = 0        // plugins de fuentes consultados
     var answered = 0     // los que respondieron con JSON valido
     var torrents = 0     // torrents descartados (sin enlace directo)
+    var notes: [String] = []   // errores de plugins de Kino (para explicarlos al usuario)
 }
 
 /// Protocolo de addons de Stremio: /catalog, /meta, /stream, /subtitles.

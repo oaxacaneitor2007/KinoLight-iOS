@@ -3,8 +3,11 @@ import SwiftUI
 struct HomeRow: Identifiable {
     let id: String
     let title: String
-    let addon: Addon
-    let cat: CatalogDef
+    /// Fila de un addon de Stremio: addon + catalogo (se descarga al acercarse a la pantalla).
+    var addon: Addon? = nil
+    var cat: CatalogDef? = nil
+    /// Fila de un plugin de Kino: ya trae sus items.
+    var items: [MetaItem]? = nil
 }
 
 struct HomeView: View {
@@ -12,6 +15,13 @@ struct HomeView: View {
     @EnvironmentObject var ui: UIState
     @State private var cw: [ContinueEntry] = []
     @State private var refreshToken = UUID()
+    @State private var kinoRows: [HomeRow] = []
+    @ObservedObject private var kino = KinoStore.shared
+
+    /// Cambia al instalar, activar o actualizar un plugin de Kino: recarga sus filas.
+    private var kinoKey: String {
+        kino.plugins.map { "\($0.id)\($0.enabled)\($0.version)" }.joined(separator: ",")
+    }
 
     /// Catalogos agrupados por tipo (peliculas, series, anime...), maximo 30 filas.
     /// Los canales en vivo y la radio tienen su propia pestana.
@@ -33,15 +43,17 @@ struct HomeView: View {
             ScrollView {
                 // LazyVStack: cada fila pide su catalogo solo cuando se acerca a la pantalla.
                 LazyVStack(alignment: .leading, spacing: 24) {
-                    if !store.hasStreamPlugin && !store.syncingUser {
+                    if !store.hasStreamPlugin && !kino.hasActive && !store.syncingUser {
                         NoSourcesBanner { ui.showPlugins = true }
                     }
                     if !cw.isEmpty { ContinueRow(entries: cw) }
+                    ForEach(kinoRows) { row in RowView(row: row) }
                     ForEach(rows) { row in RowView(row: row) }
                 }
                 .padding(.vertical)
                 .id(refreshToken)
             }
+            .task(id: "\(refreshToken)|\(kinoKey)") { kinoRows = await KinoStore.shared.homeRows() }
             .navigationTitle("Kino TV")
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -52,6 +64,7 @@ struct HomeView: View {
                         Task {
                             await CatalogCache.shared.clear()
                             await store.load(force: true)
+                            kinoRows = await KinoStore.shared.homeRows(force: true)
                             refreshToken = UUID()
                         }
                     } label: { Image(systemName: "arrow.clockwise") }
@@ -129,7 +142,12 @@ struct RowView: View {
             }
         }
         .task {
-            if items == nil { items = await Stremio.catalog(row.addon, row.cat) }
+            if items != nil { return }
+            if let preset = row.items {
+                items = preset
+            } else if let a = row.addon, let c = row.cat {
+                items = await Stremio.catalog(a, c)
+            }
         }
     }
 }

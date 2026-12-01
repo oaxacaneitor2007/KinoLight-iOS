@@ -18,6 +18,9 @@ struct DetailView: View {
     private var seasons: [Season] { meta?.seasons ?? [] }
     private var hasEpisodes: Bool { isSeriesType(item.type) && !seasons.isEmpty }
     private var cwKey: String { item.type + "|" + item.id }
+    private var isKino: Bool { item.abase.hasPrefix("kino:") }
+    /// Lo que recibe "resolve": la referencia del plugin de Kino, o el ID de IMDb en Stremio.
+    private var movieVid: String { isKino ? item.ref : item.id }
 
     var body: some View {
         ScrollView {
@@ -49,7 +52,13 @@ struct DetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             cw = ContinueStore.find(cwKey)
-            meta = await Stremio.meta(for: item, addons: store.addons)
+            if isKino {
+                meta = await KinoStore.shared.meta(for: item)
+            } else if let m = await Titles.detail(for: item) {
+                meta = m      // Cinemeta (+ TMDB en el idioma elegido)
+            } else {
+                meta = await Stremio.meta(for: item, addons: store.addons)
+            }
             loading = false
             if let c = cw, let m = meta, let i = m.seasons.firstIndex(where: { $0.episodes.contains { $0.id == c.v } }) {
                 seasonIdx = i
@@ -72,11 +81,11 @@ struct DetailView: View {
             Button { play(vid: c.v, title: c.n, resume: c.pos, s: c.s, e: c.e) } label: {
                 Label("Continuar desde \(fmtTime(c.pos))", systemImage: "play.fill").frame(maxWidth: .infinity)
             }.buttonStyle(.borderedProminent)
-            Button { play(vid: item.id, title: name, resume: 0, s: 0, e: 0) } label: {
+            Button { play(vid: movieVid, title: name, resume: 0, s: 0, e: 0) } label: {
                 Label("Desde el inicio", systemImage: "gobackward").frame(maxWidth: .infinity)
             }.buttonStyle(.bordered)
         } else {
-            Button { play(vid: item.id, title: name, resume: 0, s: 0, e: 0) } label: {
+            Button { play(vid: movieVid, title: name, resume: 0, s: 0, e: 0) } label: {
                 Label("Reproducir", systemImage: "play.fill").frame(maxWidth: .infinity)
             }.buttonStyle(.borderedProminent)
         }

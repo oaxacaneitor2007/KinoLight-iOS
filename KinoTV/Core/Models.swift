@@ -107,6 +107,8 @@ struct MetaItem: Identifiable, Hashable {
     var desc: String
     var year: String
     let abase: String
+    /// Referencia opaca del plugin de Kino (solo items de plugins de Kino; abase = "kino:<id>").
+    var ref: String = ""
 }
 
 struct Episode: Identifiable, Hashable {
@@ -173,6 +175,8 @@ struct PlayRequest: Identifiable {
     let streams: [StreamOption]
     let startIndex: Int
     let subs: [SubTrack]
+    /// Referencia del item en su plugin de Kino (para "Continuar viendo"); vacia en items de Stremio.
+    var ref: String = ""
     var live: Bool { isLiveType(type) }
     var audio: Bool { type == "radio" }
 }
